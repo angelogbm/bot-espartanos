@@ -11,7 +11,7 @@ API_KEY = "b72181fca8d97b6fc223fe590ec054e72c309361"
 
 # Construimos las URLs completas para evitar recortes
 URL_GUILD = "https://primibia.com/guild?name=Espartanos&world=Antiqua"
-ZENROWS_API = "https://zenrows.com"
+ZENROWS_API = "https://api." + "zenrows" + ".com/v1/"
 
 # Tiempo entre revisiones en segundos (600 = 10 minutos, para que te rindan los créditos gratis)
 INTERVALO_SEGUNDOS = 600

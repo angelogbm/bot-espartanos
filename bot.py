@@ -15,62 +15,87 @@ app = Flask(__name__)
 def home():
     return "Bot Espartanos activo", 200
 
+def enviar_discord(mensaje):
+    try:
+        r = requests.post(WEBHOOK_URL, json={"content": mensaje}, timeout=10)
+        print(f"Discord respondió: {r.status_code}", flush=True)
+    except Exception as e:
+        print(f"Error enviando a Discord: {e}", flush=True)
+
 def rastrear_guild():
     conectados_antes = set()
+    primera_vez = True
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
-    print("Iniciando rastreo de la guild Espartanos en Primibia (Antiqua)...")
+
+    print("Iniciando rastreo de Espartanos en Primibia (Antiqua)...", flush=True)
+    enviar_discord("🤖 **Voz espartana activa:** Revisando miembros conectados en Antiqua...")
 
     while True:
         try:
             respuesta = requests.get(URL_GUILD, headers=headers, timeout=15)
-            if respuesta.status_code != 200:
-                print(f"Aviso: La web respondió con código {respuesta.status_code}")
+            print(f"Web Primibia -> Código: {respuesta.status_code} | Tamaño HTML: {len(respuesta.text)}", flush=True)
 
             sopa = BeautifulSoup(respuesta.text, "html.parser")
             conectados_ahora = set()
 
-            for fila in sopa.find_all("tr"):
+            # 1. Buscar en tablas tradicionales (<tr>)
+            filas = sopa.find_all("tr")
+            for fila in filas:
                 texto_fila = fila.get_text(" ", strip=True)
                 html_fila = str(fila).lower()
 
                 es_online = (
                     ("online" in texto_fila.lower() and "offline" not in texto_fila.lower())
-                    or "text-green" in html_fila
-                    or "bg-green" in html_fila
-                    or "status-online" in html_fila
+                    or "green" in html_fila
+                    or "emerald" in html_fila
+                    or "●" in texto_fila
                 )
 
                 if es_online:
-                    enlaces = fila.find_all("a")
-                    if enlaces:
-                        for enlace in enlaces:
+                    for enlace in fila.find_all("a"):
+                        href = enlace.get("href", "").lower()
+                        if "character" in href or "player" in href or "name=" in href:
+                            nombre = enlace.get_text(strip=True)
+                            if nombre:
+                                conectados_ahora.add(nombre)
+
+            # 2. Si no hubo filas <tr>, buscar en contenedores modernos (<div>)
+            if not filas:
+                for bloque in sopa.find_all(["div", "li"]):
+                    texto_b = bloque.get_text(" ", strip=True)
+                    html_b = str(bloque).lower()
+                    if len(texto_b) < 120 and ("online" in texto_b.lower() and "offline" not in texto_b.lower() or "green" in html_b):
+                        for enlace in bloque.find_all("a"):
                             href = enlace.get("href", "").lower()
                             if "character" in href or "player" in href or "name=" in href:
-                                nombre_pj = enlace.get_text(strip=True)
-                                if nombre_pj:
-                                    conectados_ahora.add(nombre_pj)
-                    else:
-                        celdas = [td.get_text(strip=True) for td in fila.find_all("td") if td.get_text(strip=True)]
-                        if len(celdas) >= 2:
-                            conectados_ahora.add(celdas[1])
+                                nombre = enlace.get_text(strip=True)
+                                if nombre:
+                                    conectados_ahora.add(nombre)
 
-            print(f"Conectados detectados ahora: {list(conectados_ahora)}")
+            print(f"Filas <tr>: {len(filas)} | Conectados detectados: {list(conectados_ahora)}", flush=True)
 
-            entraron = conectados_ahora - conectados_antes
-            salieron = conectados_antes - conectados_ahora
+            # Diagnóstico si la lista sale vacía
+            if not conectados_ahora:
+                texto_visible = sopa.get_text(" | ", strip=True)[:350]
+                print(f"Vista previa del texto web: {texto_visible}", flush=True)
 
-            for pj in entraron:
-                requests.post(WEBHOOK_URL, json={"content": f"🟢 **{pj}** (Espartanos) se ha conectado a Antiqua."})
-
-            for pj in salieron:
-                requests.post(WEBHOOK_URL, json={"content": f"🔴 **{pj}** (Espartanos) se ha desconectado."})
+            if primera_vez:
+                if conectados_ahora:
+                    lista = ", ".join(sorted(conectados_ahora))
+                    enviar_discord(f"📋 **Conectados ahora en Espartanos:** {lista}")
+                primera_vez = False
+            else:
+                for pj in (conectados_ahora - conectados_antes):
+                    enviar_discord(f"🟢 **{pj}** (Espartanos) se ha conectado a Antiqua.")
+                for pj in (conectados_antes - conectados_ahora):
+                    enviar_discord(f"🔴 **{pj}** (Espartanos) se ha desconectado.")
 
             conectados_antes = conectados_ahora
 
         except Exception as e:
-            print(f"Error al consultar Primibia: {e}")
+            print(f"Error al consultar Primibia: {e}", flush=True)
 
         time.sleep(60)
 

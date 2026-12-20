@@ -13,7 +13,7 @@ URL_GUILD = "https://primibia.com/guild?name=Espartanos&world=Antiqua"
 PROVEEDOR = "zenrows" 
 
 # 2. Pega aquí la API Key que copiaste
-API_KEY = "PEGA_AQUI_TU_API_KEY"
+API_KEY = "b72181fca8d97b6fc223fe590ec054e72c309361"
 
 # 3. Tiempo entre revisiones en segundos (300 = 5 minutos, para ahorrar créditos)
 INTERVALO_SEGUNDOS = 300

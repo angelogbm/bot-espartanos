@@ -1,7 +1,6 @@
 import os
 import time
 import threading
-import cloudscraper
 import requests
 from bs4 import BeautifulSoup
 from flask import Flask
@@ -9,6 +8,15 @@ from flask import Flask
 # --- CONFIGURACIÓN ---
 WEBHOOK_URL = "https://discord.com/api/webhooks/1584074001997897758/pcv8EePrkLo9DgE2wEjMuXvYoe4VQ5fbwAMHFsqMd05fKzEdymymr7wxG6mp9oOtk6bH"
 URL_GUILD = "https://primibia.com/guild?name=Espartanos&world=Antiqua"
+
+# 1. Elige cuál plataforma creaste ("zenrows" o "scraperapi")
+PROVEEDOR = "zenrows" 
+
+# 2. Pega aquí la API Key que copiaste
+API_KEY = "PEGA_AQUI_TU_API_KEY"
+
+# 3. Tiempo entre revisiones en segundos (300 = 5 minutos, para ahorrar créditos)
+INTERVALO_SEGUNDOS = 300
 
 app = Flask(__name__)
 
@@ -22,25 +30,43 @@ def enviar_discord(mensaje):
     except Exception:
         pass
 
+def obtener_html_protegido():
+    if PROVEEDOR.lower() == "zenrows":
+        params = {
+            "url": URL_GUILD,
+            "apikey": API_KEY,
+            "js_render": "true",
+            "premium_proxy": "true",
+        }
+        return requests.get("https://zenrows.com", params=params, timeout=45)
+    else:
+        params = {
+            "api_key": API_KEY,
+            "url": URL_GUILD,
+            "render": "true",
+            "premium": "true",
+        }
+        return requests.get("https://scraperapi.com", params=params, timeout=45)
+
 def rastrear_guild():
     conectados_antes = set()
     primera_vez = True
-    scraper = cloudscraper.create_scraper(browser={"browser": "chrome", "platform": "windows", "mobile": False})
 
-    enviar_discord("🤖 **Voz espartana:** Probando acceso con bypass de Cloudflare...")
+    enviar_discord(f"🤖 **Voz espartana:** Conectando a Primibia mediante {PROVEEDOR}...")
 
     while True:
         try:
-            r = scraper.get(URL_GUILD, timeout=20)
-            sopa = BeautifulSoup(r.text, "html.parser")
+            r = obtener_html_protegido()
 
             if r.status_code != 200 or "Just a moment" in r.text:
                 if primera_vez:
-                    enviar_discord(f"⚠️ Cloudflare bloqueó el intento (`{r.status_code}`). Reintentando en 60s...")
-                time.sleep(60)
+                    enviar_discord(f"⚠️ El puente respondió con código `{r.status_code}`. Revisa tu API Key o créditos.")
+                time.sleep(INTERVALO_SEGUNDOS)
                 continue
 
+            sopa = BeautifulSoup(r.text, "html.parser")
             conectados_ahora = set()
+
             for fila in sopa.find_all(["tr", "div"]):
                 texto = fila.get_text(" ", strip=True)
                 html = str(fila).lower()
@@ -55,10 +81,10 @@ def rastrear_guild():
             if primera_vez:
                 if conectados_ahora:
                     lista = ", ".join(sorted(conectados_ahora))
-                    enviar_discord(f"✅ **¡Conexión exitosa! Conectados en Espartanos:** {lista}")
+                    enviar_discord(f"✅ **¡Cloudflare superado! Conectados ahora en Espartanos:** {lista}")
                 else:
                     muestra = sopa.get_text(" | ", strip=True)[:400]
-                    enviar_discord(f"✅ **Cloudflare superado (200 OK)**, pero 0 detectados. Texto web: ```{muestra}```")
+                    enviar_discord(f"✅ **Página cargada (200 OK)**, pero 0 detectados. Muestra del texto: ```{muestra}```")
                 primera_vez = False
             else:
                 for pj in (conectados_ahora - conectados_antes):
@@ -70,10 +96,9 @@ def rastrear_guild():
 
         except Exception as e:
             if primera_vez:
-                enviar_discord(f"❌ Error: `{e}`")
-            time.sleep(60)
+                enviar_discord(f"❌ Error al conectar: `{e}`")
 
-        time.sleep(60)
+        time.sleep(INTERVALO_SEGUNDOS)
 
 if __name__ == "__main__":
     hilo = threading.Thread(target=rastrear_guild, daemon=True)

@@ -5,8 +5,8 @@ import requests
 from bs4 import BeautifulSoup
 from flask import Flask
 
-WEBHOOK_URL = "https://discord.com"
-URL_GUILD = "https://primibia.com"
+WEBHOOK_URL = "https://discord.com/api/webhooks/1584074001997897758/pcv8EePrkLo9DgE2wEjMuXvYoe4VQ5fbwAMHFsqMd05fKzEdymymr7wxG6mp9oOtk6bH"
+URL_GUILD = "https://primibia.com/guild?name=Espartanos&world=Antiqua"
 
 app = Flask(__name__)
 
